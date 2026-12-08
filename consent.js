@@ -24,6 +24,13 @@ function trustedRedirect(raw, original) {
   return url;
 }
 
+class RequestError extends Error {
+  constructor(status) {
+    super("ATC request failed");
+    this.status = status;
+  }
+}
+
 async function api(path, body, authenticated = true) {
   const headers = { apikey: publishableKey };
   if (authenticated) headers.Authorization = `Bearer ${sessionToken}`;
@@ -37,7 +44,7 @@ async function api(path, body, authenticated = true) {
     cache: "no-store",
     referrerPolicy: "no-referrer",
   });
-  if (!response.ok) throw new Error("request");
+  if (!response.ok) throw new RequestError(response.status);
   return await response.json();
 }
 
@@ -73,13 +80,18 @@ login.addEventListener("submit", async (event) => {
   const submit = login.querySelector("button");
   submit.disabled = true;
   const input = byId("password");
+  let step = "sign_in";
   try {
     const session = await api("/auth/v1/token?grant_type=password", {
       email: byId("email").value.trim(),
       password: input.value,
     }, false);
     input.value = "";
+    if (typeof session.access_token !== "string" || !session.access_token) {
+      throw new Error("invalid_session");
+    }
     sessionToken = session.access_token;
+    step = "authorization";
     const details = await api(authPath);
     if (!details.authorization_id && details.redirect_url) {
       // Supabase has already recorded consent for this client.
@@ -90,19 +102,36 @@ login.addEventListener("submit", async (event) => {
       throw new Error("authorization");
     }
     callback = trustedRedirect(details.redirect_uri);
+    step = "verify_access";
     const access = await api("/rest/v1/rpc/atc_access_v1", {
       p_consent_client: details.client.id,
     });
-    if (access !== true) throw new Error("not_authorized");
+    if (access === false) {
+      sessionToken = undefined;
+      notice.textContent = "Este usuario o cliente de ChatGPT no está autorizado para ATC.";
+      return;
+    }
+    if (access !== true) throw new Error("invalid_access_response");
     byId("client").textContent = details.client.name;
     byId("redirect").textContent = callback.href;
     byId("scope").textContent = details.scope || "Sin ámbitos adicionales";
     notice.textContent = "Revisa la solicitud de acceso.";
     login.hidden = true;
     consent.hidden = false;
-  } catch {
+  } catch (error) {
     sessionToken = undefined;
-    notice.textContent = "El inicio de sesión o la solicitud de autorización no se pudo verificar.";
+    const status = error instanceof RequestError ? error.status : undefined;
+    if (step === "sign_in") {
+      notice.textContent = [400, 401, 403].includes(status)
+        ? "Supabase rechazó el inicio de sesión. Revisa tu correo y contraseña."
+        : "El inicio de sesión no está disponible en este momento. Inténtalo de nuevo.";
+    } else if (status === 401) {
+      notice.textContent = "Tu sesión de Supabase ya no es válida. Inicia sesión de nuevo.";
+    } else if (step === "authorization") {
+      notice.textContent = "No se pudo verificar la solicitud OAuth. Vuelve a iniciar la conexión desde ChatGPT.";
+    } else {
+      notice.textContent = "ATC no pudo verificar el acceso por un problema interno. Inténtalo de nuevo o consulta con quien administra ATC.";
+    }
   } finally {
     input.value = "";
     submit.disabled = false;
