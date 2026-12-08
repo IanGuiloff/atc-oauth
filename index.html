@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://vhoggftpmkgqgkgkjpqr.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Autorizar acceso a ATC Intelligence</title>
+  <script src="./consent.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Autorizar acceso a ATC Intelligence</h1>
+    <p id="notice" role="status">Verificando solicitud…</p>
+    <form id="login" hidden>
+      <p><label>Correo de tu cuenta en Supabase Auth <input id="email" type="email" autocomplete="username" required></label></p>
+      <p><label>Contraseña <input id="password" type="password" autocomplete="current-password" required></label></p>
+      <button>Iniciar sesión</button>
+    </form>
+    <section id="consent" hidden>
+      <p>La aplicación podrá consultar y registrar evidencia comercial y operaciones confirmadas en tu cuenta.</p>
+      <dl>
+        <dt>Aplicación</dt><dd id="client"></dd>
+        <dt>URL de retorno</dt><dd id="redirect"></dd>
+        <dt>Permisos OAuth solicitados</dt><dd id="scope"></dd>
+      </dl>
+      <button type="button" id="approve">Autorizar</button>
+      <button type="button" id="deny">Denegar</button>
+    </section>
+  </main>
+</body>
+</html>
